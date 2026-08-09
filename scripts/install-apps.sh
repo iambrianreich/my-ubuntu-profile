@@ -130,6 +130,17 @@ else
 fi
 rm -rf /tmp/awscliv2.zip /tmp/aws
 
+if ! command -v workspacesclient > /dev/null 2>&1; then
+    sudo apt install -y opensc-pkcs11
+    curl -fsSL "https://d3nt0h4h6pmmc4.cloudfront.net/new_workspacesclient_noble_amd64.deb" -o /tmp/workspacesclient.deb
+    # AWS ships this deb pinned to noble's libicu74/libxml2 package names; newer
+    # Ubuntu renames those SONAME packages (e.g. libicu78, libxml2-16) but the
+    # binary loads fine against them, so apt's version-pinned Depends is a false
+    # negative -- force past it rather than via apt.
+    sudo dpkg -i --force-depends /tmp/workspacesclient.deb
+    rm -f /tmp/workspacesclient.deb
+fi
+
 if ! command -v signal-cli > /dev/null 2>&1; then
     SIGNAL_CLI_VERSION=$(curl -fsSL https://api.github.com/repos/AsamK/signal-cli/releases/latest | grep -oP '"tag_name": "\K(.*)(?=")')
     curl -fsSL "https://github.com/AsamK/signal-cli/releases/download/${SIGNAL_CLI_VERSION}/signal-cli-${SIGNAL_CLI_VERSION#v}.tar.gz" -o /tmp/signal-cli.tar.gz

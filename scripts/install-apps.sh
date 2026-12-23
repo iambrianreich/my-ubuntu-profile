@@ -3,6 +3,10 @@
 # Installs additional applications and developer tools found on this machine
 # that aren't covered by the base packages in profile.sh.
 
+# Per-user installs land here; it may not be on PATH until the next login.
+PATH="$HOME/.local/bin:$PATH"
+export PATH
+
 BITWARDEN_SERVER_URL="https://vault.ccglabs.net"
 
 if ! command -v curl > /dev/null 2>&1; then
@@ -36,18 +40,9 @@ sudo tee /etc/opt/chrome/policies/managed/bitwarden.json > /dev/null <<EOF
 }
 EOF
 
-if ! command -v signal-desktop > /dev/null 2>&1; then
-    curl -fsSL https://updates.signal.org/desktop/apt/keys.asc -o /tmp/signal-desktop.asc
-    sudo gpg --dearmor -o /usr/share/keyrings/signal-desktop-keyring.gpg /tmp/signal-desktop.asc
-    rm -f /tmp/signal-desktop.asc
-    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/signal-desktop-keyring.gpg] https://updates.signal.org/desktop/apt xenial main" | sudo tee /etc/apt/sources.list.d/signal-xenial.list > /dev/null
-    sudo apt update
-    sudo apt install -y signal-desktop
-fi
-
 # Node.js + npm from NodeSource (the nodejs package bundles npm)
 if ! command -v node > /dev/null 2>&1 || ! command -v npm > /dev/null 2>&1; then
-    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
     sudo apt install -y nodejs
 fi
 
@@ -59,6 +54,7 @@ sudo apt install -y \
     php php-cli php-mysql \
     composer \
     python3-pip pipenv \
+    python3-dotenv python3-fastapi python3-httpx uvicorn \
     rclone \
     sqlite3 \
     vlc vlc-plugin-access-extra \
@@ -66,7 +62,7 @@ sudo apt install -y \
     openjdk-11-jre \
     glabels \
     alien \
-    pcscd scdaemon \
+    pcscd scdaemon opensc-pkcs11 \
     yubikey-manager yubikey-personalization \
     libpam-u2f
 
@@ -101,24 +97,25 @@ sudo tee /etc/firefox/policies/policies.json > /dev/null <<EOF
     }
 }
 EOF
-sudo snap install datagrip --classic
 sudo snap install obsidian --classic
 sudo snap install gimp
 sudo snap install inkscape
 sudo snap install libreoffice
-sudo snap install keepassxc
-sudo snap install remmina
-sudo snap install telegram-desktop
 sudo snap install zoom-client
 sudo snap install mpv
 sudo snap install freecad
-sudo snap install fusion360 --edge --devmode
-sudo snap install openra
 
 # --- Tools installed via upstream install scripts ---
 
-if ! command -v ollama > /dev/null 2>&1; then
-    curl -fsSL https://ollama.com/install.sh | sh
+# No sudo: Claude Code installs to ~/.local/bin and updates itself. Check that
+# path too, since it may not be on PATH until the next login.
+if ! command -v claude > /dev/null 2>&1 && [ ! -x "$HOME/.local/bin/claude" ]; then
+    curl -fsSL https://claude.ai/install.sh | bash
+fi
+
+# Same deal as Claude Code: per-user install to ~/.local/bin, no sudo.
+if ! command -v herdr > /dev/null 2>&1 && [ ! -x "$HOME/.local/bin/herdr" ]; then
+    curl -fsSL https://herdr.dev/install.sh | sh
 fi
 
 curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
@@ -130,34 +127,35 @@ else
 fi
 rm -rf /tmp/awscliv2.zip /tmp/aws
 
-if ! command -v workspacesclient > /dev/null 2>&1; then
-    sudo apt install -y opensc-pkcs11
-    curl -fsSL "https://d3nt0h4h6pmmc4.cloudfront.net/new_workspacesclient_noble_amd64.deb" -o /tmp/workspacesclient.deb
-    # AWS ships this deb pinned to noble's libicu74/libxml2 package names; newer
-    # Ubuntu renames those SONAME packages (e.g. libicu78, libxml2-16) but the
-    # binary loads fine against them, so apt's version-pinned Depends is a false
-    # negative -- force past it rather than via apt.
-    sudo dpkg -i --force-depends /tmp/workspacesclient.deb
-    rm -f /tmp/workspacesclient.deb
-fi
-
-if ! command -v signal-cli > /dev/null 2>&1; then
-    SIGNAL_CLI_VERSION=$(curl -fsSL https://api.github.com/repos/AsamK/signal-cli/releases/latest | grep -oP '"tag_name": "\K(.*)(?=")')
-    curl -fsSL "https://github.com/AsamK/signal-cli/releases/download/${SIGNAL_CLI_VERSION}/signal-cli-${SIGNAL_CLI_VERSION#v}.tar.gz" -o /tmp/signal-cli.tar.gz
-    sudo tar xf /tmp/signal-cli.tar.gz -C /opt
-    sudo ln -sf "/opt/signal-cli-${SIGNAL_CLI_VERSION#v}/bin/signal-cli" /usr/local/bin/signal-cli
-    rm /tmp/signal-cli.tar.gz
-fi
-
-# No sudo: npm's prefix comes from the invoking user's ~/.npmrc. Running this
-# under sudo resets HOME to /root and silently installs to a different tree.
-# Claude Code is deliberately absent here -- it's installed natively to
-# ~/.local/bin, and the npm build would shadow it from earlier in PATH.
+# No sudo: that resets HOME to /root and silently installs to a different tree.
+# If npm's global prefix isn't writable (NodeSource defaults to /usr), point it
+# at ~/.local, which is saved in the user's ~/.npmrc.
+# Claude Code is deliberately absent here -- it's installed natively above to
+# ~/.local/bin, and the npm build would overwrite or shadow it.
 if command -v npm > /dev/null 2>&1; then
-    npm install -g opencode-ai @mariozechner/pi-coding-agent openclaw \
+    NPM_PREFIX=$(npm config get prefix)
+    # A prefix the user chose may not exist yet; that doesn't make it unusable
+    mkdir -p "$NPM_PREFIX" 2> /dev/null
+    if [ ! -w "$NPM_PREFIX" ]; then
+        if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+            # nvm refuses to work with a prefix in ~/.npmrc, so don't save it
+            export npm_config_prefix="$HOME/.local"
+        else
+            npm config set prefix "$HOME/.local" --location=user
+        fi
+    fi
+    # pi's old package name owns the same command, which makes the install fail
+    npm uninstall -g @mariozechner/pi-coding-agent > /dev/null 2>&1
+    npm install -g opencode-ai @earendil-works/pi-coding-agent \
         || echo "warning: global npm install failed" >&2
 fi
 
-if command -v pip3 > /dev/null 2>&1; then
-    pip3 install --user python-dotenv fastapi httpx uvicorn
+# --- Report anything that didn't install ---
+
+MISSING=""
+for cmd in google-chrome node npm claude herdr aws opencode pi; do
+    command -v "$cmd" > /dev/null 2>&1 || MISSING="$MISSING $cmd"
+done
+if [ -n "$MISSING" ]; then
+    echo "warning: not installed:$MISSING" >&2
 fi

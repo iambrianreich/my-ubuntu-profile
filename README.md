@@ -8,7 +8,7 @@ Shell scripts and config files for provisioning my preferred Ubuntu development 
 ./profile.sh
 ```
 
-Requires sudo privileges. Installs packages via `apt` and `snap`, copies config files into `~/.config`, and near the end offers to sync a full user profile from another server onto this machine.
+Requires sudo privileges. Installs packages via `apt` and `snap`, and copies config files into `~/.config`. At the start it offers to sync a full user profile from another server onto this machine.
 
 ## What it installs
 
@@ -20,15 +20,15 @@ Requires sudo privileges. Installs packages via `apt` and `snap`, copies config 
 - rpi-imager
 
 **`scripts/install-apps.sh`** (called automatically by `profile.sh`)
-- apt: Google Chrome, Signal Desktop, Node.js (NodeSource), Apache/PHP/MySQL stack, Composer, Python (pip/pipenv), rclone, sqlite3, VLC, OBS Studio, OpenJDK 11, glabels, alien
-- snap: Docker, Firefox, DataGrip, Obsidian, GIMP, Inkscape, LibreOffice, KeePassXC, Remmina, Telegram, Zoom, mpv, FreeCAD, Fusion 360, OpenRA
-- upstream install scripts: Ollama, AWS CLI v2, signal-cli
-- global npm/pip tool installs
+- apt: Google Chrome, Node.js (NodeSource), Apache/PHP/MySQL stack, Composer, Python (pip/pipenv, dotenv, FastAPI, HTTPX, Uvicorn), rclone, sqlite3, VLC, OBS Studio, OpenJDK 11, glabels, alien
+- snap: Docker, Firefox, Obsidian, GIMP, Inkscape, LibreOffice, Zoom, mpv, FreeCAD
+- upstream install scripts: Claude Code, herdr, AWS CLI v2
+- global npm tool installs (into `~/.local` if npm's default location needs root)
 - Bitwarden browser extension force-installed via Chrome/Firefox enterprise policy
 
 ## Profile sync
 
-`profile.sh` will ask if you want to sync a user's full home directory from another server onto this machine (owner/permissions preserved). You'll be prompted for the source user, source server, and destination user (defaults to the current user).
+Before installing anything else, `profile.sh` will ask if you want to sync a user's full home directory from another server onto this machine (owner/permissions preserved). You'll be prompted for the source user, source server, and destination user (defaults to the current user).
 
 Can also be run directly:
 

@@ -62,7 +62,7 @@ sudo apt install -y \
     openjdk-11-jre \
     glabels \
     alien \
-    pcscd scdaemon \
+    pcscd scdaemon opensc-pkcs11 \
     yubikey-manager yubikey-personalization \
     libpam-u2f
 
@@ -127,20 +127,6 @@ else
 fi
 rm -rf /tmp/awscliv2.zip /tmp/aws
 
-# Native build, which needs no Java: the regular one requires Java 25. Run it
-# rather than just look for it, to replace an install that can't find its Java.
-if ! signal-cli --version > /dev/null 2>&1; then
-    SIGNAL_CLI_VERSION=$(curl -fsSL https://api.github.com/repos/AsamK/signal-cli/releases/latest | grep -oP '"tag_name": "\K(.*)(?=")')
-    SIGNAL_TMP=$(mktemp -d)
-    if curl -fsSL "https://github.com/AsamK/signal-cli/releases/download/${SIGNAL_CLI_VERSION}/signal-cli-${SIGNAL_CLI_VERSION#v}-Linux-native.tar.gz" -o "$SIGNAL_TMP/signal-cli.tar.gz" \
-        && tar xzf "$SIGNAL_TMP/signal-cli.tar.gz" -C "$SIGNAL_TMP" signal-cli; then
-        # Remove first: an earlier install left a symlink into /opt here
-        sudo rm -f /usr/local/bin/signal-cli
-        sudo install -m 755 "$SIGNAL_TMP/signal-cli" /usr/local/bin/signal-cli
-    fi
-    rm -rf "$SIGNAL_TMP"
-fi
-
 # No sudo: that resets HOME to /root and silently installs to a different tree.
 # If npm's global prefix isn't writable (NodeSource defaults to /usr), point it
 # at ~/.local, which is saved in the user's ~/.npmrc.
@@ -167,7 +153,7 @@ fi
 # --- Report anything that didn't install ---
 
 MISSING=""
-for cmd in google-chrome node npm claude herdr aws signal-cli opencode pi; do
+for cmd in google-chrome node npm claude herdr aws opencode pi; do
     command -v "$cmd" > /dev/null 2>&1 || MISSING="$MISSING $cmd"
 done
 if [ -n "$MISSING" ]; then

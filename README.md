@@ -22,7 +22,7 @@ Requires sudo privileges. Installs packages via `apt` and `snap`, and copies con
 **`scripts/install-apps.sh`** (called automatically by `profile.sh`)
 - apt: Google Chrome, Node.js (NodeSource), Apache/PHP/MySQL stack, Composer, Python (pip/pipenv, dotenv, FastAPI, HTTPX, Uvicorn), rclone, sqlite3, VLC, OBS Studio, OpenJDK 11, glabels, alien
 - snap: Docker, Firefox, Obsidian, GIMP, Inkscape, LibreOffice, Zoom, mpv, FreeCAD
-- upstream install scripts: Claude Code, herdr, AWS CLI v2, signal-cli
+- upstream install scripts: Claude Code, herdr, AWS CLI v2
 - global npm tool installs (into `~/.local` if npm's default location needs root)
 - Bitwarden browser extension force-installed via Chrome/Firefox enterprise policy
 

@@ -54,7 +54,7 @@ sudo apt install -y \
     php php-cli php-mysql \
     composer \
     python3-pip pipenv \
-    python3-dotenv python3-fastapi python3-httpx python3-uvicorn \
+    python3-dotenv python3-fastapi python3-httpx uvicorn \
     rclone \
     sqlite3 \
     vlc vlc-plugin-access-extra \
@@ -147,9 +147,19 @@ fi
 # Claude Code is deliberately absent here -- it's installed natively above to
 # ~/.local/bin, and the npm build would overwrite or shadow it.
 if command -v npm > /dev/null 2>&1; then
-    if [ ! -w "$(npm config get prefix)" ]; then
-        npm config set prefix "$HOME/.local" --location=user
+    NPM_PREFIX=$(npm config get prefix)
+    # A prefix the user chose may not exist yet; that doesn't make it unusable
+    mkdir -p "$NPM_PREFIX" 2> /dev/null
+    if [ ! -w "$NPM_PREFIX" ]; then
+        if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+            # nvm refuses to work with a prefix in ~/.npmrc, so don't save it
+            export npm_config_prefix="$HOME/.local"
+        else
+            npm config set prefix "$HOME/.local" --location=user
+        fi
     fi
+    # pi's old package name owns the same command, which makes the install fail
+    npm uninstall -g @mariozechner/pi-coding-agent > /dev/null 2>&1
     npm install -g opencode-ai @earendil-works/pi-coding-agent \
         || echo "warning: global npm install failed" >&2
 fi

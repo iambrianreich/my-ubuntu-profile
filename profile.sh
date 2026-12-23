@@ -8,6 +8,12 @@
 sudo apt update
 sudo apt install -y curl unzip fontconfig rsync openssh-client
 
+# Work from a copy of this repo's files: the sync below can overwrite this
+# checkout with an older one if the source home directory also contains it.
+REPO_COPY=$(mktemp -d) || exit 1
+trap 'rm -rf "$REPO_COPY"' EXIT
+cp -R "$(dirname "$0")/.config" "$(dirname "$0")/scripts" "$REPO_COPY/" || exit 1
+
 # Optionally sync a user profile from another server. This runs before the
 # setup steps so that the configuration in this repo wins over synced files.
 printf "Sync a user profile from another server? [y/N] "
@@ -21,7 +27,7 @@ case "$SYNC_PROFILE" in
         printf "Destination user [%s]: " "$(whoami)"
         read -r DEST_USER
         DEST_USER="${DEST_USER:-$(whoami)}"
-        sh "$(dirname "$0")/scripts/sync-profile.sh" \
+        sh "$REPO_COPY/scripts/sync-profile.sh" \
             --source-user "$SOURCE_USER" \
             --source-server "$SOURCE_SERVER" \
             --dest-user "$DEST_USER" || {
@@ -84,7 +90,7 @@ fi
 # Install Ghostty
 sudo snap install ghostty --classic
 mkdir -p ~/.config/ghostty
-cp "$(dirname "$0")/.config/ghostty/config" ~/.config/ghostty/config
+cp "$REPO_COPY/.config/ghostty/config" ~/.config/ghostty/config
 
 # Install Starship prompt. Upstream installer, since Ubuntu 24.04 has no apt
 # package; it installs to /usr/local/bin and calls sudo itself.
@@ -96,7 +102,7 @@ fi
 
 # Configure Starship with Catppuccin Frappe theme
 mkdir -p ~/.config
-cp "$(dirname "$0")/.config/starship.toml" ~/.config/starship.toml
+cp "$REPO_COPY/.config/starship.toml" ~/.config/starship.toml
 
 # Add starship init to .bashrc if it installed and isn't already present
 if command -v starship > /dev/null 2>&1 && ! grep -q 'eval "$(starship init bash)"' ~/.bashrc; then
@@ -108,7 +114,7 @@ fi
 sudo apt install -y rpi-imager
 
 # Install additional applications and developer tools
-sh "$(dirname "$0")/scripts/install-apps.sh"
+sh "$REPO_COPY/scripts/install-apps.sh"
 
 # Install and enable the SSH server, opened on the firewall
-sh "$(dirname "$0")/scripts/install-ssh-server.sh"
+sh "$REPO_COPY/scripts/install-ssh-server.sh"

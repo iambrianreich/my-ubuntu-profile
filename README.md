@@ -36,7 +36,7 @@ Can also be run directly:
 ./scripts/sync-profile.sh --source-user USER --source-server HOST [--dest-user USER]
 ```
 
-Requires SSH access from this machine to the source server, and sudo on both ends.
+Requires SSH access from this machine to the source server, and sudo on this machine. SSH uses your own keys and config. Files that can't be read on the source are skipped with a warning, and synced files are owned by the destination user.
 
 ## Repository structure
 

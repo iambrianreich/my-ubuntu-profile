@@ -45,13 +45,33 @@ if [ -z "$DEST_HOME" ]; then
     exit 1
 fi
 
+DEST_GROUP=$(id -gn "$DEST_USER")
+
 echo "Syncing ${SOURCE_USER}@${SOURCE_SERVER}:~ -> ${DEST_HOME} (as ${DEST_USER})"
 
-sudo rsync -a --info=progress2 \
-    -e ssh \
-    "${SOURCE_USER}@${SOURCE_SERVER}:/home/${SOURCE_USER}/" \
-    "${DEST_HOME}/"
+# rsync needs root to write any user's home, but ssh has to run as the invoking
+# user to find their keys, agent, config and known hosts.
+SSH_CMD="setpriv --reuid=$(id -u) --regid=$(id -g) --init-groups env 'HOME=${HOME}' 'SSH_AUTH_SOCK=${SSH_AUTH_SOCK:-}' ssh"
 
-# rsync preserves permission bits via -a; ownership is fixed up here since
-# the source account's uid/gid rarely matches the destination account's.
-sudo chown -R "${DEST_USER}:${DEST_USER}" "${DEST_HOME}"
+# --chown sets ownership as each file is written, so even an interrupted sync
+# doesn't leave files owned by the source account's uid/gid. The remote path is
+# relative to the login directory, which isn't always /home/USER.
+STATUS=0
+sudo rsync -a --info=progress2 \
+    --chown="${DEST_USER}:${DEST_GROUP}" \
+    -e "$SSH_CMD" \
+    "${SOURCE_USER}@${SOURCE_SERVER}:./" \
+    "${DEST_HOME}/" || STATUS=$?
+
+case "$STATUS" in
+    0) ;;
+    # 23: some files couldn't be copied; 24: some vanished during the copy.
+    # Both are normal for a home directory in use, and the rest was synced.
+    23|24)
+        echo "warning: some files were not synced (rsync code $STATUS); see above" >&2
+        ;;
+    *)
+        echo "error: sync failed (rsync code $STATUS)" >&2
+        exit "$STATUS"
+        ;;
+esac

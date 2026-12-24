@@ -26,6 +26,22 @@ Requires sudo privileges. Installs packages via `apt` and `snap`, and copies con
 - global npm tool installs (into `~/.local` if npm's default location needs root)
 - Bitwarden browser extension force-installed via Chrome/Firefox enterprise policy
 
+**`scripts/install-claude-desktop.sh`** (called automatically by `profile.sh`)
+- Claude Desktop (beta), from Anthropic's apt repository. Needs Ubuntu 22.04 or later, or Debian 12 or later.
+
+To install only Claude Desktop, run:
+
+```bash
+./scripts/install-claude-desktop.sh
+```
+
+To remove Claude Desktop, also delete its repository entry. If you leave the entry, `apt update` can fail:
+
+```bash
+sudo apt purge claude-desktop
+sudo rm -f /etc/apt/sources.list.d/claude-desktop.list /etc/apt/sources.list.d/claude-desktop.sources
+```
+
 ## Profile sync
 
 Before installing anything else, `profile.sh` will ask if you want to sync a user's full home directory from another server onto this machine (owner/permissions preserved). You'll be prompted for the source user, source server, and destination user (defaults to the current user).
@@ -42,5 +58,6 @@ Requires SSH access from this machine to the source server, and sudo on this mac
 
 - `profile.sh` — main provisioning script
 - `scripts/install-apps.sh` — additional application/tool installs
+- `scripts/install-claude-desktop.sh` — Claude Desktop install
 - `scripts/sync-profile.sh` — remote home directory sync
 - `.config/` — config files copied to `~/.config` (Ghostty, Starship)

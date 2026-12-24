@@ -116,5 +116,9 @@ sudo apt install -y rpi-imager
 # Install additional applications and developer tools
 sh "$REPO_COPY/scripts/install-apps.sh"
 
+# Install Claude Desktop
+sh "$REPO_COPY/scripts/install-claude-desktop.sh" \
+    || echo "warning: Claude Desktop install failed" >&2
+
 # Install and enable the SSH server, opened on the firewall
 sh "$REPO_COPY/scripts/install-ssh-server.sh"
